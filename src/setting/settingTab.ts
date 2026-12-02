@@ -8,6 +8,7 @@ type PublishedContentType = { isFolder: boolean, name: string }
 export interface VitepressPluginSettings {
 	publishedContentList: PublishedContentType[];
 	needCleanDirFolder: boolean;
+	needCleanVitepressDir: boolean;   // 每次同步前清理 .vitepress 目录中的生成产物（手写文件保留）
 	useDataView: boolean;
 	useDataViewJs: boolean,
 	vitepressDir: string;
@@ -16,6 +17,7 @@ export interface VitepressPluginSettings {
 	deployScriptPath: string;
 	ignoreFileRegex: string;
 	autoSyncMdFile: boolean;
+	strictLineBreaks: boolean;   // 整行仅链接时是否各自成行（贴近 Obsidian 严格换行）
 	// 新增可配置的命令字段
 	devCommand?: string;     // 开发服务器命令
 	buildCommand?: string;   // 构建命令  
@@ -26,6 +28,7 @@ export interface VitepressPluginSettings {
 export const DEFAULT_SETTINGS: VitepressPluginSettings = {
 	publishedContentList: [],
 	needCleanDirFolder: false,
+	needCleanVitepressDir: false,
 	useDataView: false,
 	useDataViewJs: false,
 	vitepressDir: '',
@@ -34,6 +37,7 @@ export const DEFAULT_SETTINGS: VitepressPluginSettings = {
 	deployScriptPath: '',
 	ignoreFileRegex: '^_',
 	autoSyncMdFile: true,
+	strictLineBreaks: true,
 	// 新增命令的默认值（与当前硬编码逻辑一致）
 	devCommand: 'npm run docs:dev',      // 保持当前默认行为
 	buildCommand: 'npm run docs:build',  // 保持当前默认行为
@@ -145,6 +149,19 @@ export class SettingTab extends PluginSettingTab {
 			})
 
 		new Setting(containerEl)
+			.setName(i18next.t("clean-vitepress-dir"))
+			.setDesc(i18next.t('clean-vitepress-dir-desc'))
+			.addToggle((toggle) => {
+				toggle
+					.setValue(this.plugin.settings.needCleanVitepressDir)
+					.onChange(async (needCleanVitepressDir) => {
+						this.plugin.settings.needCleanVitepressDir = needCleanVitepressDir;
+						await this.plugin.saveData(this.plugin.settings);
+						this.updateWarningText();
+					});
+			})
+
+		new Setting(containerEl)
 			.setName(i18next.t("vitepress-fixed-dir"))
 			.setDesc(i18next.t('vitepress-fixed-dir-desc'))
 			.addText(text => {
@@ -208,6 +225,17 @@ export class SettingTab extends PluginSettingTab {
 						await this.plugin.saveData(this.plugin.settings);
 					});
 			})
+		new Setting(containerEl)
+			.setName(i18next.t("strict-line-breaks"))
+			.setDesc(i18next.t('strict-line-breaks-desc'))
+			.addToggle((toggle) => {
+				toggle
+					.setValue(this.plugin.settings.strictLineBreaks)
+					.onChange(async (value) => {
+						this.plugin.settings.strictLineBreaks = value;
+						await this.plugin.saveData(this.plugin.settings);
+					});
+			})
 	}
 
 	updateWarningText() {
@@ -217,7 +245,7 @@ export class SettingTab extends PluginSettingTab {
 		}
 		const tip = i18next.t('plugin-action-tip')
 		this.appendWarningText(`${tip}:
-${this.plugin.settings.needCleanDirFolder ? `- ${i18next.t('plugin-action-tip-clean-dir')}` : ''}${this.plugin.settings.vitepressStaticDir ? `- ${i18next.t('plugin-action-tip-move-to-src-dir')}` : ''}- ${i18next.t('plugin-action-tip-public-move-to-src-dir')}${this.plugin.settings.ignoreFileRegex ? `(${i18next.t('plugin-action-tip-filter-by-regex', {regex: `${this.plugin.settings.ignoreFileRegex}`})})` : ''}`, ['vitepress-setting-warningtext'])
+${this.plugin.settings.needCleanDirFolder ? `- ${i18next.t('plugin-action-tip-clean-dir')}` : ''}${this.plugin.settings.needCleanVitepressDir ? `- ${i18next.t('plugin-action-tip-clean-vitepress-dir')}` : ''}${this.plugin.settings.vitepressStaticDir ? `- ${i18next.t('plugin-action-tip-move-to-src-dir')}` : ''}- ${i18next.t('plugin-action-tip-public-move-to-src-dir')}${this.plugin.settings.ignoreFileRegex ? `(${i18next.t('plugin-action-tip-filter-by-regex', {regex: `${this.plugin.settings.ignoreFileRegex}`})})` : ''}`, ['vitepress-setting-warningtext'])
 	}
 
 	publishSetting() {
